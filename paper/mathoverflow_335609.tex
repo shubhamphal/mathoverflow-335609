@@ -1,0 +1,660 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in,footskip=24pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\raggedbottom
+\allowdisplaybreaks
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\DeclareRobustCommand{\leandecl}[1]{\texttt{\allowbreak #1}}
+
+\title[Counterexamples for Representation-Directed Algebras]{Counterexamples
+  to a Homological Characterisation of Representation-Directed Algebras}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 16G20, 16G60; Secondary 16E30, 18G15}
+\keywords{Representation-directed algebra, representation-finite algebra,
+  exceptional module, brick, short cycle, Nakayama algebra, Auslander algebra,
+  gentle algebra, formal verification, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+Let $K$ be a field and let $A$ be a finite-dimensional $K$-algebra. Every indecomposable finite-dimensional module $M$ over a representation-directed $K$-algebra is exceptional in the sense that its endomorphism ring consists of $K$-scalar multiplications and $\mathrm{Ext}_A^i(M, M) = 0$ for all $i > 0$. On MathOverflow (question 335609, posed on July 6, 2019), Mare asked whether the converse holds for representation-finite finite-dimensional $K$-algebras. We answer this question in the negative over every field $K$ by exhibiting two classes of connected representation-finite counterexamples of global dimension $2$, both constructed with dimension-free classifications of all indecomposable left modules and machine-verified in Lean 4. First, for every integer $m \ge 2$, the cyclic Nakayama Auslander algebra $A_m(K)$ of Kupisch series $[2, 3, \dots, 2, 3]$ has dimension $5m$ and admits exactly $5m$ isomorphism classes of indecomposable left modules, all exceptional and of projective dimension at most $2$, while containing a cycle of length $m$ of nonzero non-isomorphisms (and thus a $10$-dimensional counterexample with a short cycle of length $2$ at $m = 2$). Second, we construct an $11$-dimensional connected strictly triangular gentle algebra $B(K)$ on $5$ vertices with exactly $14$ isomorphism classes of indecomposable left modules, all exceptional and of projective dimension at most $2$, admitting a short cycle of length $2$ of nonzero non-isomorphisms between a projective module and a $4$-dimensional string module of projective dimension $1$. 
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Let $K$ be a field and let $A$ be a finite-dimensional associative unital $K$-algebra. Write $\mathrm{mod}\text{-}A$ for the category of finite-dimensional left $A$-modules and $\mathrm{ind}(A)$ for the class of finite-dimensional indecomposable left $A$-modules. A \emph{cycle} in $\mathrm{ind}(A)$ of length $n \ge 1$ is a sequence of modules $M_0, M_1, \dots, M_n \in \mathrm{ind}(A)$ with $M_0 \cong M_n$ together with nonzero non-isomorphisms $f_i : M_i \to M_{i+1}$ for $0 \le i < n$; a cycle of length $2$ is called a \emph{short cycle} \cite{RSS1993}. Following Ringel \cite{Ringel1984} (see also Assem, Simson, and Skowro\'nski \cite[Ch.~IX]{ASS2006} and Auslander, Reiten, and Smal\o{} \cite{ARS1995}), the algebra $A$ is called \emph{representation-directed} if $\mathrm{ind}(A)$ admits no cycle; over an algebraically closed field this forces $A$ to be representation-finite \cite[Sec.~2.4]{Ringel1984}.
+
+By a standard consequence of the Auslander--Reiten formula and work of Bautista and Smal\o{} \cite{BS1983} (see also Happel and Zacharia \cite[Sec.~1]{HZ2008} and \cite[Cor.~IX.1.5]{ASS2006}), if $K$ is algebraically closed and $A$ is representation-directed, then every module $M \in \mathrm{ind}(A)$ satisfies the following two conditions:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (\emph{Scalar endomorphisms.}) Every $A$-module endomorphism $f : M \to M$ is of the form $f(v) = c \cdot v$ for some $c \in K$ (in particular, $M$ is a \emph{brick}).
+\item (\emph{Higher self-orthogonality.}) For every integer $i \ge 1$, one has $\mathrm{Ext}_A^i(M, M) = 0$.
+\end{enumerate}
+
+A module satisfying (1) and (2) is called \emph{exceptional}. On July 6, 2019, Mare \cite{Mare2019} asked on MathOverflow whether conditions (1) and (2) characterise representation-directed algebras among representation-finite finite-dimensional $K$-algebras: specifically, if $A$ is a representation-finite finite-dimensional $K$-algebra such that every $M \in \mathrm{ind}(A)$ satisfies (1) and (2), must $A$ be representation-directed.
+
+\subsection{Main results}
+
+We resolve the question of \cite{Mare2019} in the negative over every field $K$, both for connected cyclic Nakayama algebras (starting in dimension $10$, with an infinite family covering every cycle length $m \ge 2$) and for connected strictly triangular algebras with acyclic Gabriel quiver (in dimension $11$, already with a short cycle of length $2$). In both constructions we classify \emph{all} indecomposable left modules in the full module category $\mathrm{Mod}\text{-}A$ without assuming finite-dimensionality a priori; in agreement with a general theorem of Auslander \cite{Auslander1974}, every indecomposable left module turns out to be finite-dimensional automatically.
+
+To make the ring-theoretic and homological claims precise over an arbitrary field $K$, we call a ring $A$ \emph{connected} if $A \ne 0$ and its only central idempotents are $0$ and $1$, and we call a $K$-algebra $A$ \emph{strictly triangular on $n$ vertices} if it contains elements $e_0, \dots, e_{n-1} \in A$ such that $\sum_{i=0}^{n-1} e_i = 1$, $e_i \ne 0$, $e_i^2 = e_i$, $e_i e_j = 0$ for $i \ne j$, $e_i A e_i = K e_i$ for all $i$, and $e_j A e_i = 0$ whenever $j < i$. For a positive integer $d$, we say that $A$ is \emph{representation-finite with exact indecomposable count $d$} if there exist $I_0, \dots, I_{d-1} \in \mathrm{ind}(A)$ that are pairwise non-isomorphic and represent every isomorphism class in $\mathrm{ind}(A)$.
+
+\begin{theorem}[{Cyclic Nakayama counterexample family; see Table~\ref{tab:lean}}]
+For every field $K$ and every integer $m \ge 2$, there exists a finite-dimensional connected associative unital $K$-algebra $A = A_m(K)$ with the following properties:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $\dim_K A = 5m$, and $A$ is representation-finite with exact indecomposable count $5m$.
+\item Every indecomposable left $A$-module $M \in \mathrm{Mod}\text{-}A$ is finite-dimensional over $K$, has scalar endomorphism ring $\mathrm{End}_A(M) = K \cdot \mathrm{id}_M$, satisfies $\mathrm{Ext}_A^i(M, M) = 0$ for all $i \ge 1$, and satisfies $\mathrm{Ext}_A^i(M, Y) = 0$ for all $Y \in \mathrm{Mod}\text{-}A$ and all $i \ge 3$ (so $\mathrm{pdim}_A M \le 2$).
+\item The category $\mathrm{ind}(A)$ admits a cycle $M_0 \to M_1 \to \dots \to M_m \cong M_0$ of length $m$ of nonzero non-isomorphisms; in particular, at $m = 2$, the $10$-dimensional algebra $A_2(K)$ has $10$ indecomposable modules and admits a short cycle of length $2$.
+\end{enumerate}
+\end{theorem}
+
+In Theorem 1.1, the algebra $A_m(K)$ is the cyclic Nakayama algebra \cite{Nakayama1941} on $2m$ vertices with alternating Kupisch series $[2, 3, \dots, 2, 3]$ (hence the Auslander algebra \cite{Auslander1974} of the radical-square-zero cyclic Nakayama algebra on $m$ vertices, of global dimension and dominant dimension equal to $2$). Since $A_m(K)$ has an oriented cycle in its Gabriel quiver, it is natural to ask whether the characterisation of \cite{Mare2019} can be salvaged by requiring $A$ to be triangular (equivalently, when $K$ is algebraically closed and $A$ is basic, presented by a finite \emph{acyclic} quiver with admissible relations). Our second main theorem shows that even under strict triangularity the answer remains negative over every field $K$.
+
+\begin{theorem}[{Strictly triangular counterexample; see Table~\ref{tab:lean}}]
+For every field $K$, there exists a finite-dimensional connected associative unital $K$-algebra $B = B(K)$ with the following properties:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $\dim_K B = 11$, and $B$ is strictly triangular on $5$ vertices.
+\item $B$ is representation-finite with exact indecomposable count $14$.
+\item Every indecomposable left $B$-module $M \in \mathrm{Mod}\text{-}B$ is finite-dimensional over $K$, has scalar endomorphism ring $\mathrm{End}_B(M) = K \cdot \mathrm{id}_M$, satisfies $\mathrm{Ext}_B^i(M, M) = 0$ for all $i \ge 1$, and satisfies $\mathrm{Ext}_B^i(M, Y) = 0$ for all $Y \in \mathrm{Mod}\text{-}B$ and all $i \ge 3$ (so $\mathrm{pdim}_B M \le 2$).
+\item The category $\mathrm{ind}(B)$ contains a short cycle $M \to N \to M$ of length $2$ of nonzero non-isomorphisms, and hence is not representation-directed.
+\end{enumerate}
+\end{theorem}
+
+The immediate negative resolution of Mare's question \cite{Mare2019}, both in its connected representation-finite formulation over an arbitrary fixed field $K$ and in its general finite-dimensional formulation, follows from Theorem 1.1 at $m = 2$ (and independently from Theorem 1.2).
+
+\begin{corollary}[{see Table~\ref{tab:lean}}]
+For every field $K$, it is false that every connected representation-finite finite-dimensional $K$-algebra whose finite-dimensional indecomposable modules all satisfy conditions (1) and (2) is representation-directed.
+\end{corollary}
+
+\begin{corollary}[{see Table~\ref{tab:lean}}]
+It is false that every finite-dimensional algebra $A$ over a field $K$ whose finite-dimensional indecomposable modules all satisfy conditions (1) and (2) is representation-directed.
+\end{corollary}
+
+\subsection{Context, mechanism, and sharpness}
+
+It is instructive to compare Theorems 1.1 and 1.2 with several positive characterisations in the literature.
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Locally representation-directed algebras and global dimension $2$.} Dr\"axler \cite{Draxler1991,Draxler1994} investigated finite-dimensional algebras whose indecomposable modules are all bricks (including \emph{completely separating} algebras), and Mousavand and Paquette \cite{MP2023} together with Asai, Iyama, Mousavand, and Paquette \cite{AIMP2025} proved that a finite-dimensional algebra is \emph{locally representation-directed} (in the sense of Dr\"axler \cite{Draxler1991}) if and only if every indecomposable module is both a brick and $\tau$-rigid ($\mathrm{Hom}_A(M, \tau M) = 0$). Both $A_m(K)$ ($m \ge 2$) and $B(K)$ are in fact locally representation-directed: a direct computation of the Auslander--Reiten translates shows $\mathrm{Hom}_A(M, \tau M) = 0$ for every indecomposable module $M$ in both examples (for $A_m(K)$, the non-projective translates are $\tau S_0(r) = S_1(r)$, $\tau S_1(r) = S_0(r^+)$, and $\tau M_{12}(r) = P_0(r^+)$; for $B(K)$, they are $\tau S(0) = M_{1043}$, $\tau S(1) = S(2)$, $\tau S(2) = S(3)$, $\tau S(3) = M_{04}$, $\tau M_{01} = P(3)$, $\tau M_{12} = P(2)$, $\tau M_{04} = S(1)$, $\tau M_{043} = P(0)$, and $\tau M_{1043} = P(4)$). Nevertheless, the Auslander--Reiten quiver of $B(K)$ contains the directed $8$-cycle of irreducible morphisms 
+\[
+  P(0) \to M_{04} \to M_{043} \to S(3) \to P(2) \to P(1) \to M_{12} \to S(1) \to P(0),
+\]
+ and replacing $P(0) \to M_{04} \to M_{043}$ by $P(0) \to M_{1043} \to M_{043}$ exhibits our short cycle $M_{1043} \to P(1) \to M_{1043}$ as a pair of nonzero composites of four irreducible morphisms each. When $\mathrm{gldim}\,A \le 1$ (and more generally for piecewise hereditary algebras, cf.\ Happel and Zacharia \cite{HZ2008}), conditions (1) and (2) together with representation-finiteness do prevent cycles; Theorems 1.1 and 1.2 show that already in global dimension $2$, even the simultaneous validity of $\mathrm{End}_A(M) \cong K$, $\mathrm{Hom}_A(M, \tau M) = 0$, and $\mathrm{Ext}_A^i(M, M) = 0$ for all $i \ge 1$ on all $M \in \mathrm{ind}(A)$ does not imply representation-directedness.
+\item \emph{Contrast with spherical algebras.} Bauwens, Hanihara, Marczinzik, Plogmann, and Thomm \cite{BHMPT2026} recently established that every representation-finite \emph{spherical} algebra---one in which every non-projective indecomposable module $M$ satisfies $\mathrm{Ext}_A^i(M, A) = 0$ for all $i \ge 1$---is representation-directed. Neither $A_m(K)$ nor $B(K)$ is spherical: in $A_m(K)$, the minimal projective resolution $0 \to P_0(r^+) \to P_1(r) \to S_1(r) \to 0$ gives $\mathrm{Ext}_{A_m(K)}^1(S_1(r), P_0(r^+)) \cong K \ne 0$ (and hence also $\mathrm{Ext}_{A_m(K)}^2(S_0(r), P_0(r^+)) \cong K \ne 0$), while in $B(K)$ the minimal projective resolution $0 \to P(2) \to P(1) \to S(1) \to 0$ gives $\mathrm{Ext}_{B(K)}^1(S(1), P(2)) \cong K \ne 0$.
+\item \emph{Sharpness of $m \ge 2$ and global dimension $2$.} For $m = 1$, the degenerate $5$-dimensional two-vertex cyclic Nakayama algebra $A_1(K)$ of Kupisch series $[2, 3]$ still has global dimension $2$, with minimal projective resolution $0 \to P_0(0) \to P_1(0) \to P_0(0) \to S_0(0) \to 0$, and consequently gives the nonvanishing $\mathrm{Ext}_{A_1(K)}^2(S_0(0), S_0(0)) \cong K \ne 0$ (since $\mathrm{Hom}_{A_1(K)}(P_1(0), S_0(0)) = 0$ while $\mathrm{Hom}_{A_1(K)}(P_0(0), S_0(0)) \cong K$). For every $m \ge 2$, the same resolution reads $0 \to P_0(r^+) \to P_1(r) \to P_0(r) \to S_0(r) \to 0$ and gives $\mathrm{Ext}_{A_m(K)}^2(S_0(r), S_0(r^+)) \cong K \ne 0$, so $\mathrm{gldim}\,A_m(K) = 2$ while self-extensions vanish because $r^+ \ne r$. Similarly, in $B(K)$ the minimal projective resolution $0 \to P(4) \to P(3) \to P(2) \to S(2) \to 0$ gives $\mathrm{Ext}_{B(K)}^2(S(2), S(4)) \cong K \ne 0$, so $\mathrm{gldim}\,B(K) = 2$. Moreover, $B(K)$ is a \emph{gentle} (in particular, \emph{string}) algebra in the sense of Butler and Ringel \cite{BR1987}, showing that Mare's question fails even within connected strictly triangular representation-finite gentle algebras of global dimension $2$.
+\end{enumerate}
+
+The remainder of the paper is self-contained. Section 2 establishes the elementary categorical, linear-algebraic, and Ext dimension-shifting lemmas used throughout. Section 3 constructs the cyclic Nakayama family $A_m(K)$ and proves Theorem 1.1. Section 4 constructs the triangular gentle algebra $B(K)$ and proves Theorem 1.2 together with Corollaries 1.3 and 1.4. Section 5 summarises the Lean 4 formalisation.
+
+\section{Algebraic and Homological Preliminaries}
+
+Throughout, $K$ denotes an arbitrary field and $A$ denotes an associative unital $K$-algebra, with structural map $\iota : K \to Z(A)$. Every left $A$-module $M$ is regarded as a $K$-vector space via restriction of scalars along $\iota$, and for every $a \in A$, $c \in K$, and $x \in M$ one has $a(\iota(c)x) = \iota(c)(ax)$.
+
+\subsection{Linear forms and retracts of indecomposable modules}
+
+We record three standard facts of linear algebra over a field $K$, obtained by choosing complementary subspaces (without any finite-dimensionality assumption):
+
+\textbf{Lemma 2.1.} \emph{Let $V$ and $W$ be $K$-vector spaces.}
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{If $w \in V$ is nonzero, there exists a $K$-linear functional $\varphi : V \to K$ such that $\varphi(w) = 1$.}
+\item \emph{If $U \subseteq V$ is a $K$-subspace and $w \in V \setminus U$, there exists a $K$-linear functional $\varphi : V \to K$ such that $\varphi(w) = 1$ and $\varphi|_U = 0$.}
+\item \emph{If $f : V \to W$ is $K$-linear and $\varphi : V \to K$ is a $K$-linear functional with $\ker f \subseteq \ker \varphi$, there exists a $K$-linear functional $\psi : W \to K$ such that $\psi(f(v)) = \varphi(v)$ for all $v \in V$.}
+\end{enumerate}
+
+\begin{proof}
+For (1), choose a $K$-subspace $C$ complementary to $Kw$ and define $\varphi(cw + u) = c$ for $c \in K$ and $u \in C$. Assertion (2) follows by applying (1) to the nonzero coset $w + U \in V / U$ and composing with the quotient projection $V \to V / U$. For (3), let $p : W \to \mathrm{im}\,f$ be a $K$-linear projection onto $\mathrm{im}\,f$; since $\ker f \subseteq \ker \varphi$, the functional $\varphi$ descends to a well-defined $K$-linear map $\bar\varphi : \mathrm{im}\,f \to K$, and $\psi = \bar\varphi \circ p$ satisfies $\psi(f(v)) = \bar\varphi(f(v)) = \varphi(v)$.
+
+\end{proof}
+
+Recall that a left $A$-module $M$ is \emph{indecomposable} if $M \ne 0$ and for every isomorphism $M \cong X \oplus Y$ in $\mathrm{Mod}\text{-}A$, either $X = 0$ or $Y = 0$.
+
+\textbf{Lemma 2.2.} \emph{Let $A$ be a $K$-algebra and let $M, N \in \mathrm{Mod}\text{-}A$.}
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (\emph{Retract principle.}) \emph{Suppose $M$ is indecomposable and $N \ne 0$. If there exist $A$-linear maps $\sigma : N \to M$ and $\pi : M \to N$ such that $\pi \circ \sigma = \mathrm{id}_N$, then $\sigma : N \to M$ is an isomorphism, so $M \cong N$.}
+\item (\emph{Scalar endomorphisms imply indecomposability.}) \emph{If $N \ne 0$ and every $f \in \mathrm{End}_A(N)$ is of the form $f(v) = \iota(c)v$ for some $c \in K$, then $N$ is indecomposable.}
+\item (\emph{Projective summands.}) \emph{If $e \in A$ is an idempotent and $P$ is an $A$-module admitting $A$-linear maps $\sigma : P \to A$ and $\pi : A \to P$ with $\pi \circ \sigma = \mathrm{id}_P$ (for instance $P \cong Ae$), then $P$ is projective in $\mathrm{Mod}\text{-}A$. Finite direct products of projective modules are projective.}
+\item (\emph{Non-isomorphism criterion.}) \emph{If $f : M \to N$ is $A$-linear and $f(x) = 0$ for some nonzero $x \in M$, then $f$ is not an isomorphism.}
+\end{enumerate}
+
+\begin{proof}
+For (1), the map $\Phi : M \to N \oplus \ker \pi$ defined by $\Phi(x) = (\pi(x), x - \sigma(\pi(x)))$ has two-sided $A$-linear inverse $\Psi(y, z) = \sigma(y) + z$, because $\pi(\sigma(y) + z) = y + 0 = y$ and $\sigma(\pi(x)) + (x - \sigma(\pi(x))) = x$. Since $M$ is indecomposable and $N \ne 0$, one has $\ker \pi = 0$, whence $x = \sigma(\pi(x))$ for all $x \in M$, so $\sigma$ and $\pi$ are mutually inverse isomorphisms.
+
+For (2), suppose $e : N \cong X \oplus Y$ is an isomorphism and let $p \in \mathrm{End}_A(N)$ correspond under $e$ to the projection onto the first factor, so $p^2 = p$. Write $p(v) = \iota(c)v$ with $c \in K$. Choosing $v_0 \in N \setminus \{0\}$ gives $\iota(c^2 - c)v_0 = 0$; since $K$ is a field, either $c = 0$ (so $p = 0$ and $X = 0$) or $c = 1$ (so $p = \mathrm{id}_N$ and $Y = 0$).
+
+For (3), the free module $A$ is projective because every $A$-linear map $f : A \to X$ lifts along a surjection $q : E \twoheadrightarrow X$ by sending $a \mapsto a e_1$, where $q(e_1) = f(1)$; projectivity passes to retracts via $h \circ \pi$ (lifting $f$ through $f \circ \pi$) and to binary products $P \oplus Q$ by combining lifts on $P$ and $Q$. Assertion (4) is immediate from injectivity of isomorphisms.
+
+\end{proof}
+
+\subsection{Dimension shifting for Ext}
+
+Let $0 \to K_0 \xrightarrow{f} P \xrightarrow{g} M \to 0$ be a short exact sequence in $\mathrm{Mod}\text{-}A$ with $P$ projective. The contravariant long exact sequence for $\mathrm{Ext}_A^\bullet(-, Y)$ yields the following two standard vanishing criteria, which suffice for all Ext computations below.
+
+\textbf{Lemma 2.3.} \emph{Let $0 \to K_0 \xrightarrow{f} P \xrightarrow{g} M \to 0$ be a short exact sequence in $\mathrm{Mod}\text{-}A$ with $P$ projective, and let $Y \in \mathrm{Mod}\text{-}A$.}
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Suppose the restriction map $f^* : \mathrm{Hom}_A(P, Y) \to \mathrm{Hom}_A(K_0, Y)$, $\psi \mapsto \psi \circ f$, is surjective (in particular, this holds whenever $\mathrm{Hom}_A(K_0, Y) = 0$). Then $\mathrm{Ext}_A^1(M, Y) = 0$.}
+\item \emph{For every integer $k \ge 0$, if $\mathrm{Ext}_A^{k+1}(K_0, Y) = 0$, then $\mathrm{Ext}_A^{k+2}(M, Y) = 0$.}
+\item \emph{In particular, if $K_0$ is also projective (so $\mathrm{pdim}_A M \le 1$) and $f^* : \mathrm{Hom}_A(P, Y) \to \mathrm{Hom}_A(K_0, Y)$ is surjective, then $\mathrm{Ext}_A^i(M, Y) = 0$ for all $i \ge 1$ and $\mathrm{Ext}_A^{k+2}(M, Z) = 0$ for all $Z \in \mathrm{Mod}\text{-}A$ and $k \ge 0$.}
+\end{enumerate}
+
+\begin{proof}
+Consider the exact segment 
+\[
+  \mathrm{Hom}_A(P, Y) \xrightarrow{f^*} \mathrm{Hom}_A(K_0, Y)   \xrightarrow{\delta_0} \mathrm{Ext}_A^1(M, Y) \xrightarrow{g^*}   \mathrm{Ext}_A^1(P, Y).
+\]
+ Since $P$ is projective, $\mathrm{Ext}_A^n(P, Y) = 0$ for all $n \ge 1$. Under (1), for any $\alpha \in \mathrm{Ext}_A^1(M, Y)$ one has $g^*(\alpha) = 0$, so $\alpha = \delta_0(\varphi)$ for some $\varphi \in \mathrm{Hom}_A(K_0, Y)$; writing $\varphi = \psi \circ f$ with $\psi \in \mathrm{Hom}_A(P, Y)$ gives $\alpha = \delta_0(f^*(\psi)) = 0$. Similarly, for $k \ge 0$, exactness of 
+\[
+  \mathrm{Ext}_A^{k+1}(K_0, Y) \xrightarrow{\delta_{k+1}}   \mathrm{Ext}_A^{k+2}(M, Y) \xrightarrow{g^*} \mathrm{Ext}_A^{k+2}(P, Y) = 0
+\]
+ shows $\delta_{k+1}$ is surjective, giving (2). Part (3) follows from (1) and (2) since $\mathrm{Ext}_A^{k+1}(K_0, Z) = 0$ for projective $K_0$.
+
+\end{proof}
+
+In particular, in Section 4, two of the fourteen indecomposable $B(K)$-modules ($M_{043}$ and $M_{1043}$) have nonzero $\mathrm{Hom}_B(K_0, M)$, and Lemma 2.3(1) applies because the restriction map $f^*$ is a surjective map $K^2 \twoheadrightarrow K$.
+
+\section{The Cyclic Nakayama Family and Proof of Theorem 1.1}
+
+Fix a field $K$ and an integer $m \ge 2$, and index $\mathbb{Z}/m\mathbb{Z}$ by $r \in \{0, 1, \dots, m-1\}$ with cyclic successor $r^+ = (r + 1) \bmod m$ and predecessor $r^- = (r + m - 1) \bmod m$; note that $r^+ \ne r$ and $r^- \ne r$ since $m \ge 2$.
+
+\subsection{Construction, dimension, and connectedness of \texorpdfstring{$A_m(K)$}{A\_m(K)}}
+
+Consider the oriented cycle quiver $C_{2m}$ on $2m$ vertices partitioned into even vertices $(0, r)$ and odd vertices $(1, r)$ ($r \in \mathbb{Z}/m\mathbb{Z}$), with arrows 
+\[
+  \alpha_{0, r} : (0, r) \to (1, r), \qquad   \alpha_{1, r} : (1, r) \to (0, r^+),
+\]
+ subject to the monomial relations $\alpha_{1, r} \alpha_{0, r} = 0$ for all $r$ (where paths are composed from right to left, matching left-module action) and hence also all paths of length $\ge 3$ vanish because $\alpha_{0, r^+} \alpha_{1, r} \alpha_{0, r} = 0$ and $\alpha_{1, r^+} (\alpha_{0, r^+} \alpha_{1, r}) = 0$. The surviving paths at each block $r \in \mathbb{Z}/m\mathbb{Z}$ are the five basis elements 
+\[
+  E_{0, r},\quad E_{1, r},\quad A_{0, r} = \alpha_{0, r},\quad   A_{1, r} = \alpha_{1, r},\quad P_r = \alpha_{0, r^+} \alpha_{1, r},
+\]
+ with sources and targets 
+\[
+  E_{0, r} : (0, r) \to (0, r),\quad   E_{1, r} : (1, r) \to (1, r),\quad   A_{0, r} : (0, r) \to (1, r),
+\]
+ 
+\[
+  A_{1, r} : (1, r) \to (0, r^+),\quad   P_r : (1, r) \to (1, r^+).
+\]
+
+Explicitly, let $A_m(K)$ be the $5m$-dimensional $K$-vector space of all $5$-tuples $x = (e_0, e_1, a_0, a_1, p)$ of functions $\mathbb{Z}/m\mathbb{Z} \to K$, with multiplication $z = xy$ given coordinatewise for $r \in \mathbb{Z}/m\mathbb{Z}$ by 
+\[
+  z.e_0(r) = x.e_0(r)\,y.e_0(r), \qquad z.e_1(r) = x.e_1(r)\,y.e_1(r),
+\]
+ 
+\[
+  z.a_0(r) = x.e_1(r)\,y.a_0(r) + x.a_0(r)\,y.e_0(r), \qquad   z.a_1(r) = x.e_0(r^+)\,y.a_1(r) + x.a_1(r)\,y.e_1(r),
+\]
+ 
+\[
+  z.p(r) = x.e_1(r^+)\,y.p(r) + x.a_0(r^+)\,y.a_1(r) + x.p(r)\,y.e_1(r).
+\]
+ The multiplicative identity is $1 = (\mathbf{1}, \mathbf{1}, 0, 0, 0) = \sum_r (E_{0, r} + E_{1, r})$, and the central $K$-algebra structure is $\iota(c) = c \cdot 1$. Direct expansion verifies associativity (each of the five coordinates of $(xy)w$ and $x(yw)$ matches term-by-term, the sole length-$2$ term in $(xy)w.p(r)$ being $x.e_1(r^+)y.a_0(r^+)w.a_1(r) + x.a_0(r^+)y.e_0(r^+)w.a_1(r) + x.a_0(r^+)y.a_1(r)w.e_1(r)$) and distributivity. The $K$-linear equivalence $A_m(K) \cong K^{5m}$ gives $\dim_K A_m(K) = 5m$.
+
+The basis multiplication rules are: the $2m$ elements $E_{0, r}, E_{1, r}$ form a complete set of pairwise orthogonal idempotents; $E_{1, r} A_{0, r} = A_{0, r} = A_{0, r} E_{0, r}$; $E_{0, r^+} A_{1, r} = A_{1, r} = A_{1, r} E_{1, r}$; $E_{1, r^+} P_r = P_r = P_r E_{1, r}$; and $A_{0, r^+} A_{1, r} = P_r$, while all other products of basis elements vanish (in particular, $A_{1, r} A_{0, r} = 0$, $A_{1, r^+} P_r = 0$, and $P_r A_{0, r} = 0$).
+
+\textbf{Lemma 3.1.} \emph{For every $m \ge 2$, the ring $A_m(K)$ is connected.}
+
+\begin{proof}
+Since $1.e_0(0) = 1 \ne 0$, the ring $A_m(K)$ is nontrivial. Let $x \in A_m(K)$ be a central idempotent. For every $r$, comparing the $a_0(r)$, $a_1(r)$, and $p(r)$ coordinates of $x E_{0, r} = E_{0, r} x$ and $x E_{1, r} = E_{1, r} x$ yields $x.a_0(r) = 0$ (since $(x E_{0, r}).a_0(r) = x.a_0(r)$ while $(E_{0, r} x).a_0(r) = 0$), $x.a_1(r) = 0$, and $x.p(r) = 0$ (since $r^+ \ne r$ implies $(E_{1, r} x).p(r) = 0$ while $(x E_{1, r}).p(r) = x.p(r)$). Next, comparing the $a_0(r)$ coordinate of $x A_{0, r} = A_{0, r} x$ gives $x.e_1(r) = x.e_0(r)$, and comparing the $a_1(r)$ coordinate of $x A_{1, r} = A_{1, r} x$ gives $x.e_0(r^+) = x.e_1(r)$. By induction around the cycle $\mathbb{Z}/m\mathbb{Z}$, there is a single scalar $c = x.e_0(0) \in K$ such that $x.e_0(r) = x.e_1(r) = c$ for all $r$. Finally, $x^2 = x$ gives $c^2 = c$ in the field $K$, so $c = 0$ or $c = 1$, i.e.,\ $x = 0$ or $x = 1$.
+
+\end{proof}
+
+\subsection{The \texorpdfstring{$5m$}{5m} indecomposable modules and their homological properties}
+
+For each $r \in \mathbb{Z}/m\mathbb{Z}$, define five finite-dimensional left $A_m(K)$-modules, representing all uniserial modules of length at most $2$ at $(0, r)$ and length at most $3$ at $(1, r)$:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $S_0(r) = K$ (dimension $1$), with $x \cdot u = x.e_0(r)\,u$.
+\item $S_1(r) = K$ (dimension $1$), with $x \cdot u = x.e_1(r)\,u$.
+\item $P_0(r) = K^2$ (dimension $2$, isomorphic to $A_m(K) E_{0, r}$), with 
+\[
+  x \cdot (u, v) = (x.e_0(r)\,u,\; x.e_1(r)\,v + x.a_0(r)\,u).
+\]
+\item $M_{12}(r) = K^2$ (dimension $2$, quotient $P_1(r) / S_1(r^+)$), with 
+\[
+  x \cdot (u, v) = (x.e_1(r)\,u,\; x.e_0(r^+)\,v + x.a_1(r)\,u).
+\]
+\item $P_1(r) = K^3$ (dimension $3$, isomorphic to $A_m(K) E_{1, r}$), with 
+\[
+  x \cdot (u, v, w) = (x.e_1(r)\,u,\; x.e_0(r^+)\,v + x.a_1(r)\,u,\; x.e_1(r^+)\,w + x.a_0(r^+)\,v + x.p(r)\,u).
+\]
+\end{enumerate}
+
+Module axioms and finite-dimensionality over $K$ are immediate. Observe that $P_0(r)$ is generated by $(1, 0)$ with $A_{0, r} \cdot (1, 0) = (0, 1)$, $M_{12}(r)$ is generated by $(1, 0)$ with $A_{1, r} \cdot (1, 0) = (0, 1)$, and $P_1(r)$ is generated by $(1, 0, 0)$ with $A_{1, r} \cdot (1, 0, 0) = (0, 1, 0)$ and $P_r \cdot (1, 0, 0) = (0, 0, 1)$.
+
+\textbf{Proposition 3.2.} \emph{Let $m \ge 2$. The $5m$ modules $\{S_0(r), S_1(r), P_0(r), M_{12}(r), P_1(r) : r \in \mathbb{Z}/m\mathbb{Z}\}$ are pairwise non-isomorphic, finite-dimensional, and indecomposable, and each such module $M$ satisfies $\mathrm{End}_{A_m(K)}(M) = K \cdot \mathrm{id}_M$, $\mathrm{Ext}_{A_m(K)}^i(M, M) = 0$ for all $i \ge 1$, and $\mathrm{Ext}_{A_m(K)}^i(M, Y) = 0$ for all $Y \in \mathrm{Mod}\text{-}A_m(K)$ and all $i \ge 3$.}
+
+\begin{proof}
+\textbf{Projectivity of $P_0(r)$ and $P_1(r)$.} The map $\sigma_0 : P_0(r) \to A_m(K)$ sending $(u, v) \mapsto u E_{0, r} + v A_{0, r}$ and the projection $\pi_0 : A_m(K) \to P_0(r)$ sending $x \mapsto (x.e_0(r), x.a_0(r))$ are $A_m(K)$-linear and satisfy $\pi_0 \circ \sigma_0 = \mathrm{id}_{P_0(r)}$. Likewise, $\sigma_1 : P_1(r) \to A_m(K)$ sending $(u, v, w) \mapsto u E_{1, r} + v A_{1, r} + w P_r$ and $\pi_1 : A_m(K) \to P_1(r)$ sending $x \mapsto (x.e_1(r), x.a_1(r), x.p(r))$ are $A_m(K)$-linear and satisfy $\pi_1 \circ \sigma_1 = \mathrm{id}_{P_1(r)}$. By Lemma 2.2(3), $P_0(r)$ and $P_1(r)$ are projective.
+
+\textbf{Scalar endomorphisms and indecomposability.} Each of the five modules $M$ is cyclic, generated by a vector $g_0$ lying in a $1$-dimensional idempotent subspace $E_{\epsilon, r} M = K g_0$ (for $P_1(r)$, because $r^+ \ne r$ ensures $E_{1, r} \cdot (u, v, w) = (u, 0, 0)$). Given $f \in \mathrm{End}_{A_m(K)}(M)$, one has $f(g_0) = f(E_{\epsilon, r} g_0) = E_{\epsilon, r} f(g_0) = c g_0$ for a unique $c \in K$; since every $z \in M$ is of the form $a \cdot g_0$ with $a \in A_m(K)$, it follows that $f(z) = a f(g_0) = a(\iota(c) g_0) = \iota(c)(a g_0) = \iota(c) z$. By Lemma 2.2(2), every $M$ in the list is indecomposable.
+
+\textbf{Pairwise non-isomorphism.} For any module $M$, write $\mathrm{supp}(M)$ for the set of pairs $(\epsilon, s) \in \{0, 1\} \times \mathbb{Z}/m\mathbb{Z}$ with $E_{\epsilon, s} M \ne 0$; this is manifestly an isomorphism invariant. Since $r^+ \ne r$, the supports of the five modules at index $r$ are 
+\[
+  \mathrm{supp}(S_0(r)) = \{(0, r)\}, \qquad   \mathrm{supp}(S_1(r)) = \{(1, r)\},
+\]
+ 
+\[
+  \mathrm{supp}(P_0(r)) = \{(0, r), (1, r)\}, \qquad   \mathrm{supp}(M_{12}(r)) = \{(1, r), (0, r^+)\},
+\]
+ 
+\[
+  \mathrm{supp}(P_1(r)) = \{(1, r), (0, r^+), (1, r^+)\}.
+\]
+ These sets have cardinalities $1, 1, 2, 2, 3$ respectively; within cardinality $1$ and cardinality $3$ they determine both the family and $r$ uniquely, and within cardinality $2$ the sets $\{(0, r), (1, r)\}$ and $\{(1, s), (0, s^+)\}$ are disjoint because $s^+ \ne s$, while each determines its parameter $r$ or $s$ uniquely. Hence all $5m$ modules are pairwise non-isomorphic.
+
+\textbf{Ext vanishing and projective dimension at most $2$.} For the projective modules $P_0(r)$ and $P_1(r)$, one has $\mathrm{Ext}_{A_m(K)}^i(P, Y) = 0$ for all $Y$ and all $i \ge 1$. For the remaining three families, consider the three explicit short exact sequences of left $A_m(K)$-modules: 
+\[
+  0 \to P_0(r^+) \xrightarrow{f_1} P_1(r) \xrightarrow{g_1} S_1(r) \to 0,
+\]
+ where $f_1(u, v) = (0, u, v)$ and $g_1(u, v, w) = u$; 
+\[
+  0 \to S_1(r^+) \xrightarrow{f_2} P_1(r) \xrightarrow{g_2} M_{12}(r) \to 0,
+\]
+ where $f_2(u) = (0, 0, u)$ and $g_2(u, v, w) = (u, v)$; and 
+\[
+  0 \to S_1(r) \xrightarrow{f_3} P_0(r) \xrightarrow{g_3} S_0(r) \to 0,
+\]
+ where $f_3(u) = (0, u)$ and $g_3(u, v) = u$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item For $S_1(r)$: let $N$ be any module with $E_{0, r^+} N = 0$. For every $\varphi \in \mathrm{Hom}_{A_m(K)}(P_0(r^+), N)$, one has $\varphi(1, 0) = E_{0, r^+} \varphi(1, 0) = 0$, and hence $\varphi(u, v) = (u E_{0, r^+} + v A_{0, r^+}) \varphi(1, 0) = 0$, giving $\mathrm{Hom}_{A_m(K)}(P_0(r^+), N) = 0$. As both $P_0(r^+)$ and $P_1(r)$ are projective, Lemma 2.3(3) applied to $(f_1, g_1)$ gives $\mathrm{Ext}_{A_m(K)}^i(S_1(r), N) = 0$ for all $i \ge 1$ whenever $E_{0, r^+} N = 0$, and $\mathrm{Ext}_{A_m(K)}^i(S_1(r), Y) = 0$ for all $Y$ and all $i \ge 2$. In particular, $E_{0, r^+} S_1(r) = 0$, giving all claims for $S_1(r)$.
+\item For $S_0(r)$: in $(f_3, g_3)$, one has $\mathrm{Hom}_{A_m(K)}(S_1(r), S_0(r)) = 0$ because $E_{1, r} S_0(r) = 0$, so Lemma 2.3(1) gives $\mathrm{Ext}_{A_m(K)}^1(S_0(r), S_0(r)) = 0$. Moreover, since $r^+ \ne r$, one has $E_{0, r^+} S_0(r) = 0$, so the preceding paragraph gives $\mathrm{Ext}_{A_m(K)}^{k+1}(S_1(r), S_0(r)) = 0$ for all $k \ge 0$; by Lemma 2.3(2), $\mathrm{Ext}_{A_m(K)}^{k+2}(S_0(r), S_0(r)) = 0$ for all $k \ge 0$. Likewise, for any $Y$ and $i = k + 3 \ge 3$, Lemma 2.3(2) reduces $\mathrm{Ext}_{A_m(K)}^{k+3}(S_0(r), Y)$ to $\mathrm{Ext}_{A_m(K)}^{k+2}(S_1(r), Y) = 0$.
+\item For $M_{12}(r)$: in $(f_2, g_2)$, $r^+ \ne r$ gives $E_{1, r^+} M_{12}(r) = 0$, whence $\mathrm{Hom}_{A_m(K)}(S_1(r^+), M_{12}(r)) = 0$ and Lemma 2.3(1) yields $\mathrm{Ext}_{A_m(K)}^1(M_{12}(r), M_{12}(r)) = 0$. Next, consider $E_{0, (r^+)^+} M_{12}(r)$: the only nonzero even weight of $M_{12}(r)$ is $(0, r^+)$, and $(r^+)^+ \ne r^+$, so $E_{0, (r^+)^+} M_{12}(r) = 0$ (even at $m = 2$, where $(r^+)^+ = r \ne r^+$). Thus the $S_1(r^+)$ criterion gives $\mathrm{Ext}_{A_m(K)}^{k+1}(S_1(r^+), M_{12}(r)) = 0$ for all $k \ge 0$, and Lemma 2.3(2) gives $\mathrm{Ext}_{A_m(K)}^{k+2}(M_{12}(r), M_{12}(r)) = 0$ for all $k \ge 0$, as well as $\mathrm{Ext}_{A_m(K)}^{k+3}(M_{12}(r), Y) = 0$ for all $Y$ and $k \ge 0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Dimension-free classification and the \texorpdfstring{$m$}{m}-cycle}
+
+\textbf{Proposition 3.3.} \emph{Let $m \ge 2$ and let $M \in \mathrm{Mod}\text{-}A_m(K)$ be any indecomposable left $A_m(K)$-module (not assumed finite-dimensional over $K$). Then $M$ is isomorphic to one of the $5m$ modules of Proposition 3.2.}
+
+\begin{proof}
+We peel off the five uniserial shapes in decreasing order of length using Lemma 2.1 and Lemma 2.2(1), relying on the left- and right-multiplication identities for every $a \in A_m(K)$ and $r \in \mathbb{Z}/m\mathbb{Z}$: 
+\[
+  a E_{0, r} = a.e_0(r) E_{0, r} + a.a_0(r) A_{0, r}, \qquad   a A_{0, r} = a.e_1(r) A_{0, r},
+\]
+ 
+\[
+  a E_{1, r} = a.e_1(r) E_{1, r} + a.a_1(r) A_{1, r} + a.p(r) P_r, \qquad   a A_{1, r} = a.e_0(r^+) A_{1, r} + a.a_0(r^+) P_r,
+\]
+ 
+\[
+  a P_r = a.e_1(r^+) P_r,
+\]
+ and symmetrically 
+\[
+  E_{0, r} a = a.e_0(r) E_{0, r} + a.a_1(r^-) A_{1, r^-}, \qquad   A_{0, r} a = a.e_0(r) A_{0, r} + a.a_1(r^-) P_{r^-},
+\]
+ 
+\[
+  E_{1, r} a = a.e_1(r) E_{1, r} + a.a_0(r) A_{0, r} + a.p(r^-) P_{r^-}, \qquad   A_{1, r} a = a.e_1(r) A_{1, r}, \qquad   P_r a = a.e_1(r) P_r.
+\]
+
+\emph{Case 1:} There exist $r$ and $u_0 \in M$ with $P_r u_0 \ne 0$. Choose by Lemma 2.1(1) a $K$-linear functional $\varphi : M \to K$ with $\varphi(P_r u_0) = 1$. Define $\sigma : P_1(r) \to M$ and $\pi : M \to P_1(r)$ by 
+\[
+  \sigma(u, v, w) = (u E_{1, r} + v A_{1, r} + w P_r) u_0, \qquad   \pi(x) = (\varphi(P_r x),\; \varphi(A_{0, r^+} x),\; \varphi(E_{1, r^+} x)).
+\]
+ The left-multiplication identities make $\sigma$ left $A_m(K)$-linear, and the right-multiplication identities make $\pi$ left $A_m(K)$-linear: for instance, $\varphi(E_{1, r^+}(ax)) = a.e_1(r^+)\varphi(E_{1, r^+} x) + a.a_0(r^+)\varphi(A_{0, r^+} x) + a.p(r)\varphi(P_r x)$ since $(r^+)^- = r$. Because $r^+ \ne r$, one has $P_r E_{1, r} = P_r$, $P_r A_{1, r} = 0$, $P_r^2 = 0$, $A_{0, r^+} E_{1, r} = 0$, $A_{0, r^+} A_{1, r} = P_r$, $A_{0, r^+} P_r = 0$, $E_{1, r^+} E_{1, r} = 0$, $E_{1, r^+} A_{1, r} = 0$, and $E_{1, r^+} P_r = P_r$, so $\pi(\sigma(u, v, w)) = (u, v, w)$. By Lemma 2.2(1), $M \cong P_1(r)$.
+
+\emph{Case 2:} $P_s M = 0$ for all $s$, and there exist $r$ and $u_0 \in M$ with $A_{1, r} u_0 \ne 0$. Pick $\varphi : M \to K$ with $\varphi(A_{1, r} u_0) = 1$, and set 
+\[
+  \sigma(u, v) = (u E_{1, r} + v A_{1, r}) u_0, \qquad   \pi(x) = (\varphi(A_{1, r} x),\; \varphi(E_{0, r^+} x))
+\]
+ between $M_{12}(r)$ and $M$. Left $A_m(K)$-linearity of $\sigma$ uses $P_r u_0 = 0$ (so $a A_{1, r} u_0 = a.e_0(r^+) A_{1, r} u_0$), left $A_m(K)$-linearity of $\pi$ holds directly from $(r^+)^- = r$, and $\pi \circ \sigma = \mathrm{id}_{M_{12}(r)}$. Hence $M \cong M_{12}(r)$.
+
+\emph{Case 3:} $P_s M = 0$ and $A_{1, s} M = 0$ for all $s$, and there exist $r$ and $u_0 \in M$ with $A_{0, r} u_0 \ne 0$. Pick $\varphi : M \to K$ with $\varphi(A_{0, r} u_0) = 1$, and set 
+\[
+  \sigma(u, v) = (u E_{0, r} + v A_{0, r}) u_0, \qquad   \pi(x) = (\varphi(A_{0, r} x),\; \varphi(E_{1, r} x))
+\]
+ between $P_0(r)$ and $M$. Linearity of $\sigma$ is immediate, linearity of $\pi$ uses $P_{r^-} x = 0$ and $A_{1, r^-} x = 0$, and $\pi \circ \sigma = \mathrm{id}_{P_0(r)}$. Hence $M \cong P_0(r)$.
+
+\emph{Case 4:} $P_s M = A_{1, s} M = A_{0, s} M = 0$ for all $s$, and there exist $r$ and $u_0 \in M$ with $E_{0, r} u_0 \ne 0$. Pick $\varphi : M \to K$ with $\varphi(E_{0, r} u_0) = 1$. Then $\sigma : S_0(r) \to M$, $u \mapsto \iota(u) E_{0, r} u_0$, and $\pi : M \to S_0(r)$, $x \mapsto \varphi(E_{0, r} x)$, are $A_m(K)$-linear (since $A_{0, r} M = A_{1, r^-} M = 0$) and satisfy $\pi \circ \sigma = \mathrm{id}_{S_0(r)}$, giving $M \cong S_0(r)$.
+
+\emph{Case 5:} $P_s M = A_{1, s} M = A_{0, s} M = E_{0, s} M = 0$ for all $s$. Since $M \ne 0$ and $1 = \sum_s (E_{0, s} + E_{1, s})$, there exist $r$ and $u_0 \in M$ with $E_{1, r} u_0 \ne 0$. Choosing $\varphi : M \to K$ with $\varphi(E_{1, r} u_0) = 1$, the maps $\sigma : S_1(r) \to M$, $u \mapsto \iota(u) E_{1, r} u_0$, and $\pi : M \to S_1(r)$, $x \mapsto \varphi(E_{1, r} x)$, satisfy $\pi \circ \sigma = \mathrm{id}_{S_1(r)}$, so $M \cong S_1(r)$.
+
+\end{proof}
+
+\begin{proof}[Proof of Theorem 1.1]
+Take $A = A_m(K)$. Connectedness is Lemma 3.1, $\dim_K A = 5m$ holds by construction, and Propositions 3.2 and 3.3 yield exact indecomposable count $5m$ together with all assertions of part (2). For part (3), for every $s \in \mathbb{Z}/m\mathbb{Z}$ the map $\psi_s : P_1(s^+) \to P_1(s)$ defined by $\psi_s(u, v, w) = (0, 0, u)$ is left $A_m(K)$-linear (factoring as $P_1(s^+) \twoheadrightarrow S_1(s^+) \hookrightarrow P_1(s)$), nonzero since $\psi_s(1, 0, 0) = (0, 0, 1) \ne 0$, and not an isomorphism by Lemma 2.2(4) since $\psi_s(0, 1, 0) = (0, 0, 0)$ with $(0, 1, 0) \ne 0$. Setting $M_i = P_1((-i) \bmod m)$ for $0 \le i \le m$ gives $M_0 = P_1(0) = M_m$ and a chain of $m$ nonzero non-isomorphisms $M_0 \to M_1 \to \dots \to M_m$ in $\mathrm{ind}(A_m(K))$.
+
+\end{proof}
+
+\section{The Strictly Triangular Counterexample and Proof of Theorem 1.2}
+
+\subsection{The \texorpdfstring{$11$}{11}-dimensional gentle algebra \texorpdfstring{$B(K)$}{B(K)}}
+
+Fix a field $K$. Consider the finite acyclic quiver $Q$ with five vertices $\{0, 1, 2, 3, 4\}$ and five arrows 
+\[
+  a : 0 \to 1, \quad b : 1 \to 2, \quad c : 2 \to 3, \quad d : 3 \to 4, \quad   e : 0 \to 4,
+\]
+ subject to the two zero-relations $ba = 0$ and $dc = 0$ (again composing arrows from right to left). The unique surviving path of length $\ge 2$ is $cb : 1 \to 3$, because $cba = 0$ and $dcb = 0$. The pair $(Q, \{ba, dc\})$ is a gentle bound quiver in the sense of Butler and Ringel \cite{BR1987}: every vertex has in-degree and out-degree at most $2$, for each arrow there is at most one composable predecessor/successor in the ideal and at most one outside it, and the ideal is generated by paths of length $2$.
+
+Concretely, define $B(K)$ to be the $11$-dimensional $K$-vector space of tuples 
+\[
+  x = (e_0, e_1, e_2, e_3, e_4, a, b, c, d, e, cb) \in K^{11},
+\]
+ with multiplication $z = xy$ given by $z.e_i = x.e_i\,y.e_i$ for $0 \le i \le 4$ and 
+\[
+  z.a = x.e_1\,y.a + x.a\,y.e_0, \qquad z.b = x.e_2\,y.b + x.b\,y.e_1, \qquad   z.c = x.e_3\,y.c + x.c\,y.e_2,
+\]
+ 
+\[
+  z.d = x.e_4\,y.d + x.d\,y.e_3, \qquad z.e = x.e_4\,y.e + x.e\,y.e_0,
+\]
+ 
+\[
+  z.cb = x.e_3\,y.cb + x.c\,y.b + x.cb\,y.e_1.
+\]
+ The identity is $1 = (1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)$ and the $K$-algebra structure is $\iota(\lambda) = \lambda \cdot 1$. Denote the eleven standard basis elements by $E_0, E_1, E_2, E_3, E_4, \mathbf{a}, \mathbf{b}, \mathbf{c}, \mathbf{d}, \mathbf{e}, \mathbf{cb}$.
+
+\textbf{Lemma 4.1.} \emph{The $K$-algebra $B(K)$ has dimension $11$, is connected, and is strictly triangular on $5$ vertices with respect to $(E_0, E_1, E_2, E_3, E_4)$.}
+
+\begin{proof}
+The linear equivalence $B(K) \cong K^{11}$ gives $\dim_K B(K) = 11$. The elements $E_0, \dots, E_4$ are nonzero pairwise orthogonal idempotents summing to $1$. For every $x \in B(K)$ and $0 \le i \le 4$, direct inspection gives $E_i x E_i = x.e_i\,E_i$. For every basis path from $i$ to $j$, one has $i \le j$ (specifically $0 < 1 < 2 < 3 < 4$, $0 < 4$, and $1 < 3$), so $E_j x E_i = 0$ whenever $j < i$; hence $B(K)$ is strictly triangular on $5$ vertices. Finally, if $x \in B(K)$ is a central idempotent, commuting with $E_0, \dots, E_4$ kills all six arrow/path coordinates $x.a, x.b, x.c, x.d, x.e, x.cb$, commuting with $\mathbf{a}, \mathbf{b}, \mathbf{c}, \mathbf{d}$ yields $x.e_0 = x.e_1 = x.e_2 = x.e_3 = x.e_4$, and $x^2 = x$ forces this common scalar in $K$ to be $0$ or $1$. Thus $B(K)$ is connected.
+
+\end{proof}
+
+\subsection{The \texorpdfstring{$14$}{14} multiplicity-free string modules}
+
+Every left $B(K)$-module $M$ decomposes as a $K$-vector space into $M = \bigoplus_{i=0}^4 E_i M$, equipped with five $K$-linear maps $\mathbf{a} : E_0 M \to E_1 M$, $\mathbf{b} : E_1 M \to E_2 M$, $\mathbf{c} : E_2 M \to E_3 M$, $\mathbf{d} : E_3 M \to E_4 M$, and $\mathbf{e} : E_0 M \to E_4 M$ satisfying $\mathbf{b}\mathbf{a} = 0$ and $\mathbf{d}\mathbf{c} = 0$ (with $\mathbf{cb}$ acting as $\mathbf{c}\mathbf{b}$).
+
+All $14$ indecomposable modules of $B(K)$ are multiplicity-free tree/string representations: each is specified by a nonempty vertex support $S \subseteq \{0, 1, 2, 3, 4\}$ with $E_i M = K$ for $i \in S$ and $E_i M = 0$ for $i \notin S$, where an arrow $i \to j$ acts as $\mathrm{id}_K$ whenever $\{i, j\} \subseteq S$ (and $0$ otherwise), provided the two relations hold, i.e.,\ $\{0, 1, 2\} \not\subseteq S$ and $\{2, 3, 4\} \not\subseteq S$, and the induced subgraph on $S$ is connected. Specifically, list the $14$ modules $I_0, \dots, I_{13}$ as follows:
+
+\begin{table}[ht]
+\centering
+\caption{The $14$ indecomposable left modules $I_0, \dots, I_{13}$ of the
+  $11$-dimensional strictly triangular gentle algebra $B(K)$.}
+\label{tab:BK}
+\small
+\begin{tabular}{@{}rlllrr@{}}
+\toprule
+$k$ & Module $I_k$ & Support $S$ & Active arrows & $\dim_K I_k$ & $\mathrm{pdim}_B I_k$ \\
+\midrule
+$0$  & $S(0)$        & $\{0\}$          & none              & $1$ & $2$ \\
+$1$  & $S(1)$        & $\{1\}$          & none              & $1$ & $1$ \\
+$2$  & $S(2)$        & $\{2\}$          & none              & $1$ & $2$ \\
+$3$  & $S(3)$        & $\{3\}$          & none              & $1$ & $1$ \\
+$4$  & $S(4) = P(4)$ & $\{4\}$          & none              & $1$ & $0$ \\
+$5$  & $M_{01}$      & $\{0, 1\}$       & $a$               & $2$ & $1$ \\
+$6$  & $M_{12}$      & $\{1, 2\}$       & $b$               & $2$ & $2$ \\
+$7$  & $P(2)$        & $\{2, 3\}$       & $c$               & $2$ & $0$ \\
+$8$  & $P(3)$        & $\{3, 4\}$       & $d$               & $2$ & $0$ \\
+$9$  & $M_{04}$      & $\{0, 4\}$       & $e$               & $2$ & $2$ \\
+$10$ & $P(0)$        & $\{0, 1, 4\}$    & $a, e$            & $3$ & $0$ \\
+$11$ & $P(1)$        & $\{1, 2, 3\}$    & $b, c$ (and $cb$) & $3$ & $0$ \\
+$12$ & $M_{043}$     & $\{0, 3, 4\}$    & $d, e$            & $3$ & $2$ \\
+$13$ & $M_{1043}$    & $\{0, 1, 3, 4\}$ & $a, d, e$         & $4$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For each $I_k$, elements are written as $(v_0, v_1, v_2, v_3, v_4) \in K^5$ with $v_i = 0$ for $i \notin S$. Note that $P(i) \cong B(K) E_i$ for $0 \le i \le 4$: each $P(i)$ embeds into $B(K)$ as the span of paths starting at $i$ and is a retract via the corresponding coordinate projection, so $P(0), P(1), P(2), P(3), P(4)$ are projective by Lemma 2.2(3).
+
+\textbf{Proposition 4.2.} \emph{The $14$ left $B(K)$-modules $I_0, \dots, I_{13}$ are pairwise non-isomorphic, finite-dimensional over $K$, and indecomposable, and moreover every module $I_k$ satisfies $\mathrm{End}_{B(K)}(I_k) = K \cdot \mathrm{id}_{I_k}$, $\mathrm{Ext}_{B(K)}^i(I_k, I_k) = 0$ for all $i \ge 1$, and $\mathrm{Ext}_{B(K)}^i(I_k, Y) = 0$ for all $Y \in \mathrm{Mod}\text{-}B(K)$ and all $i \ge 3$.}
+
+\begin{proof}
+\textbf{Finiteness, scalar endomorphisms, and non-isomorphism.} Each $I_k$ is spanned over $K$ by the standard basis vectors $\varepsilon_i$ ($i \in S$), hence finite-dimensional and nonzero. Let $f \in \mathrm{End}_{B(K)}(I_k)$. For each $i \in S$, since $E_i \varepsilon_i = \varepsilon_i$ and $E_i I_k = K \varepsilon_i$, there is a scalar $\lambda_i \in K$ such that $f(\varepsilon_i) = \lambda_i \varepsilon_i$. Whenever an arrow $\alpha : i \to j$ is active in $I_k$ (so $\alpha \varepsilon_i = \varepsilon_j$), equivariance gives $\lambda_j \varepsilon_j = f(\alpha \varepsilon_i) = \alpha f(\varepsilon_i) = \lambda_i \varepsilon_j$, so $\lambda_i = \lambda_j$. Because the active arrows of $I_k$ form a connected tree on $S$, all $\lambda_i$ ($i \in S$) coincide with a single scalar $\lambda \in K$, whence $f(v) = \iota(\lambda) v$ for all $v \in I_k$. Indecomposability follows from Lemma 2.2(2). Moreover, the vertex supports $S = \{i \in \{0, 1, 2, 3, 4\} : E_i I_k \ne 0\}$ of $I_0, \dots, I_{13}$ are fourteen pairwise distinct subsets of $\{0, 1, 2, 3, 4\}$, so $I_0, \dots, I_{13}$ are pairwise non-isomorphic.
+
+\textbf{Ext vanishing and $\mathrm{pdim}_B I_k \le 2$.} The five projective modules $P(4) = I_4$, $P(2) = I_7$, $P(3) = I_8$, $P(0) = I_{10}$, and $P(1) = I_{11}$ have $\mathrm{Ext}_{B(K)}^i(P(j), Y) = 0$ for all $Y$ and all $i \ge 1$. For any representation $N$ among $I_0, \dots, I_{13}$ and any $j \in \{0, 1, 2, 3, 4\}$, if $j \notin \mathrm{supp}(N)$ then every morphism from a cyclic module generated at vertex $j$ into $N$ vanishes; in particular, $\mathrm{Hom}_{B(K)}(S(j), N) = 0$ and $\mathrm{Hom}_{B(K)}(P(j), N) = 0$ whenever $j \notin \mathrm{supp}(N)$.
+
+We first note three auxiliary length-$1$ projective resolutions: 
+\[
+  0 \to P(4) \to P(3) \to S(3) \to 0, \qquad   0 \to P(2) \to P(1) \to S(1) \to 0,
+\]
+ 
+\[
+  0 \to P(2) \to P(1) \oplus P(4) \to S(1) \oplus S(4) \to 0.
+\]
+ By Lemma 2.3(3):
+
+\begin{itemize}[leftmargin=1.8em]
+\item $\mathrm{Ext}_{B(K)}^i(S(3), N) = 0$ for all $i \ge 1$ whenever $4 \notin \mathrm{supp}(N)$, and $\mathrm{pdim}_B S(3) \le 1$;
+\item $\mathrm{Ext}_{B(K)}^i(S(1), N) = 0$ for all $i \ge 1$ whenever $2 \notin \mathrm{supp}(N)$, and $\mathrm{pdim}_B S(1) \le 1$;
+\item $\mathrm{Ext}_{B(K)}^i(S(1) \oplus S(4), N) = 0$ for all $i \ge 1$ whenever $2 \notin \mathrm{supp}(N)$, and $\mathrm{pdim}_B(S(1) \oplus S(4)) \le 1$.
+\end{itemize}
+
+This settles $S(1) = I_1$ (since $2 \notin \{1\}$) and $S(3) = I_3$ (since $4 \notin \{3\}$). The remaining seven modules fall into two groups:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Five modules with vanishing $\mathrm{Hom}(K_0, I_k)$:}
+\begin{itemize}[leftmargin=1.6em]
+\item $S(0)$: $0 \to S(1) \oplus S(4) \to P(0) \to S(0) \to 0$. Since   $1, 4 \notin \{0\}$, $\mathrm{Hom}_{B(K)}(S(1) \oplus S(4), S(0)) = 0$;   since $2 \notin \{0\}$,   $\mathrm{Ext}_{B(K)}^j(S(1) \oplus S(4), S(0)) = 0$ for all $j \ge 1$.   Lemma 2.3(1)--(2) gives $\mathrm{Ext}_{B(K)}^i(S(0), S(0)) = 0$ for all   $i \ge 1$ and $\mathrm{pdim}_B S(0) \le 2$.
+\item $S(2)$: $0 \to S(3) \to P(2) \to S(2) \to 0$. Both $3 \notin \{2\}$ and   $4 \notin \{2\}$ hold, so Lemma 2.3 gives   $\mathrm{Ext}_{B(K)}^i(S(2), S(2)) = 0$ for $i \ge 1$ and   $\mathrm{pdim}_B S(2) \le 2$.
+\item $M_{01}$: $0 \to P(4) \to P(0) \to M_{01} \to 0$. Since   $4 \notin \{0, 1\}$ and $P(4)$ is projective, Lemma 2.3(3) gives   $\mathrm{Ext}_{B(K)}^i(M_{01}, M_{01}) = 0$ for $i \ge 1$ and   $\mathrm{pdim}_B M_{01} \le 1$.
+\item $M_{12}$: $0 \to S(3) \to P(1) \to M_{12} \to 0$. Both   $3 \notin \{1, 2\}$ and $4 \notin \{1, 2\}$ hold, so Lemma 2.3 gives   $\mathrm{Ext}_{B(K)}^i(M_{12}, M_{12}) = 0$ for $i \ge 1$ and   $\mathrm{pdim}_B M_{12} \le 2$.
+\item $M_{04}$: $0 \to S(1) \to P(0) \to M_{04} \to 0$. Both   $1 \notin \{0, 4\}$ and $2 \notin \{0, 4\}$ hold, so Lemma 2.3 gives   $\mathrm{Ext}_{B(K)}^i(M_{04}, M_{04}) = 0$ for $i \ge 1$ and   $\mathrm{pdim}_B M_{04} \le 2$.
+\end{itemize}
+\item \emph{Two modules with surjective restriction $f^*$:}
+\begin{itemize}[leftmargin=1.6em]
+\item $M_{043}$: consider the short exact sequence   
+\[
+  0 \to S(1) \oplus S(4) \xrightarrow{f} P(0) \oplus P(3) \xrightarrow{g}     M_{043} \to 0,
+\]
+   with $f(x, y) = ((0, x.v_1, 0, 0, y.v_4), (0, 0, 0, 0, y.v_4))$ and   $g(p, q) = (p.v_0,\; 0,\; 0,\; -q.v_3,\; p.v_4 - q.v_4)$. The map $g$ is   $B(K)$-linear (in particular,   $g(\mathbf{d}(p, q)) = (0, 0, 0, 0, -q.v_3) = \mathbf{d}\,g(p, q)$ and   $g(\mathbf{e}(p, q)) = (0, 0, 0, 0, p.v_0) = \mathbf{e}\,g(p, q)$), $f$ is   injective, $g$ is surjective, and $\ker g = \mathrm{im}\,f$. Given any   $\varphi \in \mathrm{Hom}_{B(K)}(S(1) \oplus S(4), M_{043})$, the first   component $\varphi(-, 0)$ vanishes because $1 \notin \{0, 3, 4\}$, while   $\varphi(0, \varepsilon_4) = E_4 \varphi(0, \varepsilon_4) =   (0, 0, 0, 0, \mu)$ for a scalar $\mu \in K$. Define   $\psi \in \mathrm{Hom}_{B(K)}(P(0) \oplus P(3), M_{043})$ by   $\psi(p, q) = (0, 0, 0, \mu\,q.v_3, \mu\,q.v_4)$ (inclusion of $P(3)$ into   $M_{043}$ scaled by $\mu$). Then $\psi(f(x, y)) = (0, 0, 0, 0, \mu\,y.v_4)   = \varphi(x, y)$, so Lemma 2.3(1) yields   $\mathrm{Ext}_{B(K)}^1(M_{043}, M_{043}) = 0$. Since   $2 \notin \{0, 3, 4\}$, we also have   $\mathrm{Ext}_{B(K)}^{k+1}(S(1) \oplus S(4), M_{043}) = 0$ for all   $k \ge 0$, so Lemma 2.3(2) yields   $\mathrm{Ext}_{B(K)}^{k+2}(M_{043}, M_{043}) = 0$ for all $k \ge 0$ and   $\mathrm{pdim}_B M_{043} \le 2$.
+\item $M_{1043}$: consider the short exact sequence   
+\[
+  0 \to P(4) \xrightarrow{f} P(0) \oplus P(3) \xrightarrow{g}     M_{1043} \to 0,
+\]
+   where $f(y) = ((0, 0, 0, 0, y.v_4),\; (0, 0, 0, 0, y.v_4))$ and   $g(p, q) = (p.v_0,\; p.v_1,\; 0,\; -q.v_3,\; p.v_4 - q.v_4)$. Every   $\varphi \in \mathrm{Hom}_{B(K)}(P(4), M_{1043})$ is determined by   $\varphi(\varepsilon_4) = (0, 0, 0, 0, \mu)$ with $\mu \in K$, and lifts   to $\psi \in \mathrm{Hom}_{B(K)}(P(0) \oplus P(3), M_{1043})$ given by   $\psi(p, q) = (0, 0, 0, \mu\,q.v_3, \mu\,q.v_4)$. Since $P(4)$ and   $P(0) \oplus P(3)$ are projective, Lemma 2.3(3) gives   $\mathrm{Ext}_{B(K)}^i(M_{1043}, M_{1043}) = 0$ for all $i \ge 1$ and   $\mathrm{pdim}_B M_{1043} \le 1$. \qedhere
+\end{itemize}
+\end{enumerate}
+\end{proof}
+
+\subsection{Dimension-free classification of indecomposable \texorpdfstring{$B(K)$}{B(K)}-modules}
+
+\textbf{Proposition 4.3.} \emph{Every indecomposable left $B(K)$-module $M \in \mathrm{Mod}\text{-}B(K)$ (not assumed finite-dimensional over $K$) is isomorphic to one of $I_0, \dots, I_{13}$.}
+
+\begin{proof}
+Write $V_i = E_i M$ for $0 \le i \le 4$. By Lemma 2.2(1), to conclude $M \cong I_k$ for a given $k$ with support $S$, it suffices to exhibit vectors $w_i \in V_i$ ($i \in S$) with $w_j = \alpha w_i$ for every active arrow $\alpha : i \to j$ of $I_k$ and $\beta w_i = 0$ for every outgoing arrow $\beta : i \to j'$ with $i \in S$ and $j' \notin S$, together with $K$-linear functionals $\pi_i : M \to K$ ($i \in S$) vanishing on $V_l$ for $l \ne i$, satisfying $\pi_j(\alpha x) = \pi_i(x)$ for every active arrow $\alpha : i \to j$, vanishing on $\gamma M$ for every incoming arrow $\gamma : i' \to j$ with $j \in S$ and $i' \notin S$, and normalised so that $\pi_i(w_i) = 1$ for some (hence every) $i \in S$. Indeed, $\sigma(v) = \sum_{i \in S} \iota(v_i) w_i$ and $\pi(x) = (\pi_i(x))_{i \in S}$ are then $B(K)$-linear and satisfy $\pi \circ \sigma = \mathrm{id}_{I_k}$ (for $\mathbf{cb}$, note that $\{1, 3\} \subseteq S$ occurs only for $P(1)$ and $M_{1043}$: in $P(1)$ one has $w_3 = \mathbf{c} w_2 = \mathbf{cb} w_1$ and $\pi_3(\mathbf{cb} x) = \pi_2(\mathbf{b} x) = \pi_1(x)$, while in $M_{1043}$ one has $\mathbf{b} w_1 = 0$ so $\mathbf{cb} w_1 = 0$ and $\pi_3(\mathbf{c} M) = 0$ so $\pi_3(\mathbf{cb} M) = 0$).
+
+Notice that the relations $\mathbf{b}\mathbf{a} = 0$ and $\mathbf{d}\mathbf{c} = 0$ completely decouple the $\mathbf{b}, \mathbf{c}$-chain $V_1 \xrightarrow{\mathbf{b}} V_2 \xrightarrow{\mathbf{c}} V_3$ from the Dynkin $A_4$ zigzag $V_1 \xleftarrow{\mathbf{a}} V_0 \xrightarrow{\mathbf{e}} V_4 \xleftarrow{\mathbf{d}} V_3$: at vertex $1$, $\mathrm{im}\,\mathbf{a} \subseteq \ker \mathbf{b}$, so any functional on $M$ of the form $\varphi(\mathbf{b} x)$ automatically kills $\mathbf{a} M$; and at vertex $3$, $\mathrm{im}\,\mathbf{c} \subseteq \ker \mathbf{d}$, so $\mathbf{d}(\mathbf{c} x) = 0$ holds automatically. We proceed through twelve exhaustive cases.
+
+\emph{Step 1 ($\mathbf{cb} M \ne 0 \implies M \cong P(1)$).} Choose $u \in M$ with $\mathbf{cb} u \ne 0$ and set $w_1 = E_1 u$, $w_2 = \mathbf{b} u$, $w_3 = \mathbf{cb} u$ (so $\mathbf{d} w_3 = \mathbf{dcb} u = 0$). Pick $\varphi : M \to K$ with $\varphi(w_3) = 1$ by Lemma 2.1(1). Then $\pi_1(x) = \varphi(\mathbf{cb} x)$, $\pi_2(x) = \varphi(\mathbf{c} x)$, and $\pi_3(x) = \varphi(E_3 x)$ satisfy all conditions (since $\mathbf{cb}\mathbf{a} = 0$), giving $M \cong P(1)$.
+
+\emph{Step 2 ($\mathbf{cb} M = 0$ and $\mathbf{b} M \ne 0 \implies M \cong M_{12}$).} Choose $u \in M$ with $\mathbf{b} u \ne 0$, set $w_1 = E_1 u$ and $w_2 = \mathbf{b} u$ (so $\mathbf{c} w_2 = \mathbf{cb} u = 0$), pick $\varphi$ with $\varphi(w_2) = 1$, and set $\pi_1(x) = \varphi(\mathbf{b} x)$, $\pi_2(x) = \varphi(E_2 x)$ (using $\mathbf{ba} = 0$). Then $M \cong M_{12}$.
+
+\emph{Step 3 ($\mathbf{b} M = 0$ and $\mathbf{c} M \ne 0 \implies M \cong P(2)$).} Choose $u \in M$ with $\mathbf{c} u \ne 0$, set $w_2 = E_2 u$ and $w_3 = \mathbf{c} u$ (so $\mathbf{d} w_3 = 0$), pick $\varphi$ with $\varphi(w_3) = 1$, and set $\pi_2(x) = \varphi(\mathbf{c} x)$, $\pi_3(x) = \varphi(E_3 x)$ (since $\mathbf{b} M = 0$). Then $M \cong P(2)$.
+
+\emph{Step 4 ($\mathbf{b} M = \mathbf{c} M = 0$ and $V_2 \ne 0 \implies M \cong S(2)$).} Choose $w_2 \in V_2 \setminus \{0\}$ and $\varphi$ with $\varphi(w_2) = 1$; setting $\pi_2(x) = \varphi(E_2 x)$ gives $M \cong S(2)$.
+
+Assume henceforth that $\mathbf{b} M = 0$, $\mathbf{c} M = 0$, and $V_2 = 0$, so $M$ is strictly a representation of the Dynkin $A_4$ quiver $1 \xleftarrow{\mathbf{a}} 0 \xrightarrow{\mathbf{e}} 4 \xleftarrow{\mathbf{d}} 3$, with nine remaining indecomposables. Write $K_a = \{x \in M : \mathbf{a} x = 0\}$.
+
+\emph{Step 5 ($\mathbf{e}(K_a) \not\subseteq \mathbf{d} M \implies M \cong M_{04}$).} Choose $u \in K_a$ with $\mathbf{e} u \notin \mathbf{d} M$, and set $w_0 = E_0 u$, $w_4 = \mathbf{e} u$ (so $\mathbf{a} w_0 = \mathbf{a} u = 0$). By Lemma 2.1(2), pick $\varphi : M \to K$ with $\varphi(w_4) = 1$ and $\varphi|_{\mathbf{d} M} = 0$. Setting $\pi_0(x) = \varphi(\mathbf{e} x)$ and $\pi_4(x) = \varphi(E_4 x)$ gives $M \cong M_{04}$.
+
+\emph{Step 6 ($\mathbf{e}(K_a) \subseteq \mathbf{d} M$ and $\mathbf{e}(K_a) \ne 0 \implies M \cong M_{043}$).} Choose $u \in K_a$ with $w_4 = \mathbf{e} u \ne 0$, write $w_4 = \mathbf{d} t$, and set $w_0 = E_0 u$, $w_3 = E_3 t$ (so $\mathbf{a} w_0 = 0$ and $\mathbf{e} w_0 = w_4 = \mathbf{d} w_3$). Pick $\varphi : M \to K$ with $\varphi(w_4) = 1$. Setting $\pi_0(x) = \varphi(\mathbf{e} x)$, $\pi_3(x) = \varphi(\mathbf{d} x)$, and $\pi_4(x) = \varphi(E_4 x)$ gives $M \cong M_{043}$.
+
+\emph{Step 7 ($\mathbf{e}(K_a) = 0$ and $\mathbf{e} M \not\subseteq \mathbf{d} M \implies M \cong P(0)$).} Choose $u \in M$ with $w_4 = \mathbf{e} u \notin \mathbf{d} M$, and set $w_0 = E_0 u$, $w_1 = \mathbf{a} u$. By Lemma 2.1(2), pick $\varphi : M \to K$ with $\varphi(w_4) = 1$ and $\varphi|_{\mathbf{d} M} = 0$. Since $\mathbf{e}(K_a) = 0$, the functional $x \mapsto \varphi(\mathbf{e} x)$ vanishes on $\ker \mathbf{a} = K_a$, so Lemma 2.1(3) provides a $K$-linear functional $\psi : M \to K$ such that $\psi(\mathbf{a} x) = \varphi(\mathbf{e} x)$ for all $x \in M$. Setting $\pi_0(x) = \varphi(\mathbf{e} x)$, $\pi_1(x) = \psi(E_1 x)$ (which satisfies $\pi_1(\mathbf{a} x) = \psi(\mathbf{a} x) = \pi_0(x)$), and $\pi_4(x) = \varphi(E_4 x)$ gives $M \cong P(0)$.
+
+\emph{Step 8 ($\mathbf{e}(K_a) = 0$, $\mathbf{e} M \subseteq \mathbf{d} M$, and $\mathbf{e} M \ne 0 \implies M \cong M_{1043}$).} Choose $u \in M$ with $w_4 = \mathbf{e} u \ne 0$, write $w_4 = \mathbf{d} t$, and set $w_0 = E_0 u$, $w_1 = \mathbf{a} u$, $w_3 = E_3 t$. Pick $\varphi : M \to K$ with $\varphi(w_4) = 1$. Since $\mathbf{e}(K_a) = 0$, Lemma 2.1(3) again supplies $\psi : M \to K$ with $\psi(\mathbf{a} x) = \varphi(\mathbf{e} x)$ for all $x \in M$. Setting $\pi_0(x) = \varphi(\mathbf{e} x)$, $\pi_1(x) = \psi(E_1 x)$, $\pi_3(x) = \varphi(\mathbf{d} x)$, and $\pi_4(x) = \varphi(E_4 x)$ gives $M \cong M_{1043}$.
+
+Assume now in addition that $\mathbf{e} M = 0$; the remaining four edges reduce to disjoint arrows $0 \xrightarrow{\mathbf{a}} 1$ and $3 \xrightarrow{\mathbf{d}} 4$.
+
+\emph{Step 9 ($\mathbf{e} M = 0$ and $\mathbf{a} M \ne 0 \implies M \cong M_{01}$).} Choose $u$ with $w_1 = \mathbf{a} u \ne 0$, set $w_0 = E_0 u$, pick $\varphi$ with $\varphi(w_1) = 1$, and set $\pi_0(x) = \varphi(\mathbf{a} x)$, $\pi_1(x) = \varphi(E_1 x)$.
+
+\emph{Step 10 ($\mathbf{e} M = \mathbf{a} M = 0$ and $\mathbf{d} M \ne 0 \implies M \cong P(3)$).} Choose $u$ with $w_4 = \mathbf{d} u \ne 0$, set $w_3 = E_3 u$, pick $\varphi$ with $\varphi(w_4) = 1$, and set $\pi_3(x) = \varphi(\mathbf{d} x)$, $\pi_4(x) = \varphi(E_4 x)$.
+
+\emph{Step 11 ($\mathbf{e} M = \mathbf{a} M = \mathbf{d} M = 0$ and one of $V_0, V_1, V_3$ is nonzero).} Choosing $w_i \in V_i \setminus \{0\}$ and $\varphi$ with $\varphi(w_i) = 1$, the projection $\pi_i(x) = \varphi(E_i x)$ gives $M \cong S(i)$ for $i \in \{0, 1, 3\}$.
+
+\emph{Step 12 (all arrows act by $0$ and $V_0 = V_1 = V_2 = V_3 = 0$).} Since $M \ne 0$ and $1 = \sum_{i=0}^4 E_i$, necessarily $V_4 \ne 0$; choosing $w_4 \in V_4 \setminus \{0\}$ and $\varphi$ with $\varphi(w_4) = 1$ gives $M \cong S(4) = P(4)$.
+
+\end{proof}
+
+\subsection{The short cycle and completion of the proofs}
+
+\begin{proof}[Proof of Theorem 1.2]
+Take $B = B(K)$. Lemma 4.1 gives $\dim_K B = 11$, connectedness, and strict triangularity on $5$ vertices. Propositions 4.2 and 4.3 establish exact indecomposable count $14$ together with all assertions of part (3). Finally, define maps $f : M_{1043} \to P(1)$ and $g : P(1) \to M_{1043}$ by 
+\[
+  f(v_0, v_1, 0, v_3, v_4) = (0, 0, 0, v_3, 0), \qquad   g(0, v_1, v_2, v_3, 0) = (0, v_1, 0, 0, 0).
+\]
+ The map $f$ is left $B(K)$-linear because vertex $3$ is a source in $M_{1043}$ (no active incoming arrow into $3$, as $2 \notin \{0, 1, 3, 4\}$) and a sink in $P(1)$ (no active outgoing arrow from $3$, as $4 \notin \{1, 2, 3\}$), so $f$ factors as $M_{1043} \twoheadrightarrow S(3) \hookrightarrow P(1)$. Dually, $g$ is left $B(K)$-linear because vertex $1$ is a source in $P(1)$ and a sink in $M_{1043}$, so $g$ factors as $P(1) \twoheadrightarrow S(1) \hookrightarrow M_{1043}$. Moreover, $f(\varepsilon_3) = \varepsilon_3 \ne 0$ while $f(\varepsilon_0) = 0$ with $\varepsilon_0 \ne 0$, and $g(\varepsilon_1) = \varepsilon_1 \ne 0$ while $g(\varepsilon_2) = 0$ with $\varepsilon_2 \ne 0$. By Lemma 2.2(4), neither $f$ nor $g$ is an isomorphism. Thus $M_{1043} \xrightarrow{f} P(1) \xrightarrow{g} M_{1043}$ is a short cycle of length $2$ of nonzero non-isomorphisms in $\mathrm{ind}(B(K))$.
+
+\end{proof}
+
+\begin{proof}[Proof of Corollaries 1.3 and 1.4]
+For any field $K$, Theorem 1.1 with $m = 2$ gives a $10$-dimensional connected representation-finite $K$-algebra $A_2(K)$ (with $10$ indecomposable modules) satisfying conditions (1) and (2) on every $M \in \mathrm{ind}(A_2(K))$ and admitting a cycle of length $2$ in $\mathrm{ind}(A_2(K))$; this proves Corollary 1.3 (and Theorem 1.2 provides an independent $11$-dimensional strictly triangular witness). Instantiating $K$ with the two-element field $\mathbb{F}_2$ (lifted to an arbitrary type universe $u$ in the formalisation) proves Corollary 1.4.
+
+\end{proof}
+
+\section{Formal verification in Lean 4}
+
+All definitions, constructions, and proofs in Sections~2--4 are completely
+formalised and kernel-verified from first principles in Lean~4 over Mathlib in
+the single module \texttt{Mathoverflow335609.lean} (5,213 lines, namespace
+\leandecl{Mathoverflow335609}), with no incomplete proofs, no computational
+reflection tactics, no elevated heartbeat limits, and no custom axioms. Every
+exported theorem depends solely on the standard foundational axioms
+\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, and is
+universe-polymorphic over an arbitrary field \texttt{K : Type u} in any type
+universe~\texttt{u}. Higher extension groups are formulated directly via
+Mathlib's derived-category functor
+\leandecl{CategoryTheory.\allowbreak Abelian.\allowbreak Ext} on
+\texttt{ModuleCat.\char123 u\char125\ A}, and restriction of scalars to~\texttt{K} uses
+\leandecl{ModuleCat.\allowbreak restrictScalars}. For Corollary~1.4, a
+self-contained field instance on \texttt{ULift.\char123 u\char125\ Bool} (realising
+$\mathbb{F}_2$ in every universe~\texttt{u}) avoids any finite-field import,
+so the entire formalisation uses only eight fine-grained Mathlib imports.
+Note that Table~\ref{tab:BK} records the exact indexing of $I_0, \dots, I_{13}$
+used in the formalisation of $B(K)$, and Table~\ref{tab:lean} records all
+twelve exported declarations in namespace \leandecl{Mathoverflow335609} with
+their exact line numbers in \texttt{Mathoverflow335609.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Exported declarations in \texttt{Mathoverflow335609.lean}.}
+\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}llr@{}}
+\toprule
+Paper item & Declaration (\texttt{Mathoverflow335609.*}) & Line \\
+\midrule
+$\mathrm{ind}(A)$ membership &
+  \leandecl{FiniteIndecomposable} & 5003 \\
+Cycle in $\mathrm{ind}(A)$ &
+  \leandecl{HasIndecomposableCycle} & 5009 \\
+Short cycle in $\mathrm{ind}(A)$ &
+  \leandecl{HasShortIndecomposableCycle} & 5018 \\
+Exact indecomposable count $d$ &
+  \leandecl{HasExactIndecomposableCount} & 5028 \\
+Representation-finiteness &
+  \leandecl{IsRepresentationFinite} & 5036 \\
+Connectedness of $A$ &
+  \leandecl{IsConnectedRing} & 5041 \\
+Strict triangularity on $n$ vertices &
+  \leandecl{IsStrictlyTriangular} & 5047 \\
+Exceptionality and $\mathrm{pdim} \le 2$ &
+  \leandecl{AllIndecomposablesExceptional} & 5058 \\
+Theorem~1.1 (cyclic Nakayama family) &
+  \leandecl{exists\_\allowbreak nakayama\_\allowbreak counterexample\_\allowbreak family} & 5071 \\
+Theorem~1.2 (triangular gentle algebra) &
+  \leandecl{exists\_\allowbreak triangular\_\allowbreak counterexample} & 5137 \\
+Corollary~1.3 (rep.-finite disproof) &
+  \leandecl{not\_\allowbreak representation\_\allowbreak directed\_\allowbreak of\_\allowbreak representation\_\allowbreak finite} & 5179 \\
+Corollary~1.4 (general disproof) &
+  \leandecl{mathoverflow\_\allowbreak 335609} & 5197 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{AIMP2025}
+S.~Asai, O.~Iyama, K.~Mousavand, and C.~Paquette, \emph{Brick-splitting
+  torsion pairs and left modularity}, preprint (2025), arXiv:2506.13602,
+  \url{https://arxiv.org/abs/2506.13602}.
+
+\bibitem{ASS2006}
+I.~Assem, D.~Simson, and A.~Skowro\'nski, \emph{Elements of the Representation
+  Theory of Associative Algebras. Vol.~1: Techniques of Representation
+  Theory}, London Math. Soc. Stud. Texts, vol.~65, Cambridge Univ. Press,
+  Cambridge, 2006, \url{https://doi.org/10.1017/CBO9780511614309}.
+
+\bibitem{Auslander1974}
+M.~Auslander, \emph{Representation theory of Artin algebras~II}, Comm. Algebra
+  \textbf{1} (1974), no.~4, 269--310,
+  \url{https://doi.org/10.1080/00927877409412807}.
+
+\bibitem{ARS1995}
+M.~Auslander, I.~Reiten, and S.~O.~Smal\o{}, \emph{Representation Theory of
+  Artin Algebras}, Cambridge Stud. Adv. Math., vol.~36, Cambridge Univ. Press,
+  Cambridge, 1995, \url{https://doi.org/10.1017/CBO9780511623608}.
+
+\bibitem{BS1983}
+R.~Bautista and S.~O.~Smal\o{}, \emph{Nonexistent cycles}, Comm. Algebra
+  \textbf{11} (1983), no.~16, 1755--1767,
+  \url{https://doi.org/10.1080/00927878308822931}.
+
+\bibitem{BHMPT2026}
+F.~Bauwens, N.~Hanihara, R.~Marczinzik, M.~Plogmann, and J.~Thomm,
+  \emph{Spherical modules and the Auslander--Gorenstein condition for
+  Auslander--Yoneda algebras}, preprint (2026), arXiv:2606.10901,
+  \url{https://arxiv.org/abs/2606.10901}.
+
+\bibitem{BR1987}
+M.~C.~R.~Butler and C.~M.~Ringel, \emph{Auslander--Reiten sequences with few
+  middle terms and applications to string algebras}, Comm. Algebra \textbf{15}
+  (1987), no.~1--2, 145--179,
+  \url{https://doi.org/10.1080/00927878708823416}.
+
+\bibitem{Draxler1991}
+P.~Dr\"axler, \emph{Auslander--Reiten quivers of algebras whose indecomposable
+  modules are bricks}, Bull. London Math. Soc. \textbf{23} (1991), no.~2,
+  141--145, \url{https://doi.org/10.1112/blms/23.2.141}.
+
+\bibitem{Draxler1994}
+P.~Dr\"axler, \emph{Completely separating algebras}, J. Algebra \textbf{165}
+  (1994), no.~3, 550--565, \url{https://doi.org/10.1006/jabr.1994.1130}.
+
+\bibitem{HZ2008}
+D.~Happel and D.~Zacharia, \emph{A homological characterization of piecewise
+  hereditary algebras}, Math. Z. \textbf{260} (2008), no.~1, 177--185,
+  \url{https://doi.org/10.1007/s00209-007-0268-3}.
+
+\bibitem{Mare2019}
+Mare (\url{https://mathoverflow.net/users/61949/mare}),
+  \emph{Characterisation of representation-directed algebras}, MathOverflow
+  question~335609, posed July~6, 2019, edited July~7, 2019,
+  \url{https://mathoverflow.net/questions/335609}.
+
+\bibitem{MP2023}
+K.~Mousavand and C.~Paquette, \emph{Geometric interactions between bricks and
+  $\tau$-rigidity}, preprint (2023), arXiv:2311.14863,
+  \url{https://arxiv.org/abs/2311.14863}.
+
+\bibitem{Nakayama1941}
+T.~Nakayama, \emph{On Frobeniusean algebras.~II}, Ann. of Math.~(2)
+  \textbf{42} (1941), no.~1, 1--21, \url{https://doi.org/10.2307/1968984}.
+
+\bibitem{RSS1993}
+I.~Reiten, A.~Skowro\'nski, and S.~O.~Smal\o{}, \emph{Short chains and short
+  cycles of modules}, Proc. Amer. Math. Soc. \textbf{117} (1993), no.~2,
+  343--354, \url{https://doi.org/10.1090/S0002-9939-1993-1136238-4}.
+
+\bibitem{Ringel1984}
+C.~M.~Ringel, \emph{Tame Algebras and Integral Quadratic Forms}, Lecture Notes
+  in Math., vol.~1099, Springer, Berlin, 1984,
+  \url{https://doi.org/10.1007/BFb0072870}.
+
+\end{thebibliography}
+
+\end{document}

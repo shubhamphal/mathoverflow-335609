@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow335609.exists_nakayama_counterexample_family",
+    "Mathoverflow335609.exists_triangular_counterexample",
+    "Mathoverflow335609.not_representation_directed_of_representation_finite",
+    "Mathoverflow335609.mathoverflow_335609"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}
